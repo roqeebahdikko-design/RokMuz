@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-storage-compat.js"></script>
+
+    <title>RokMuz - Admin Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        /* ===== Top Nav ===== */
+        .admin-nav {
+            background: #181818;
+            border-bottom: 1px solid #282828;
+            padding: 16px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .admin-nav .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+            text-decoration: none;
+        }
+        .admin-nav .logo svg { fill: #1db954; }
+        .admin-nav .badge {
+            background: #1db954;
+            color: #000;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 10px;
+            letter-spacing: 0.5px;
+        }
+        .back-link {
+            color: #b3b3b3;
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        .back-link:hover { color: #fff; }
+
+        /* ===== Layout ===== */
+        .admin-layout {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 30px;
+        }
+        @media (max-width: 900px) {
+            .admin-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== Card ===== */
+        .card {
+            background: #181818;
+            border-radius: 12px;
+            border: 1px solid #282828;
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 20px 24px 0;
+        }
+        .card-header h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+        .card-header p {
+            font-size: 13px;
+            color: #888;
+        }
+        .card-body {
+            padding: 20px 24px 24px;
+        }
+
+        /* ===== Form ===== */
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #b3b3b3;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .form-group input[type="text"],
+        .form-group select {
+            width: 100%;
+            padding: 12px 14px;
+            background: #282828;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+        .form-group input[type="text"]:focus,
+        .form-group select:focus {
+            border-color: #1db954;
+        }
+        .form-group input[type="text"]::placeholder {
+            color: #666;
+        }
+
+        /* File inputs */
+        .file-upload {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: #282828;
+            border: 2px dashed #444;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            text-align: center;
+        }
+        .file-upload:hover {
+            border-color: #1db954;
+            background: #1db95410;
+        }
+        .file-upload input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-upload .file-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+        .file-upload .file-label {
+            font-size: 13px;
+            color: #aaa;
+        }
+        .file-upload .file-name {
+            font-size: 12px;
+            color: #1db954;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+
+        /* Row for two file inputs */
+        .file-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        @media (max-width: 500px) {
+            .file-row { grid-template-columns: 1fr; }
+        }
+
+        /* Upload Button */
+        .upload-btn {
+            width: 100%;
+            padding: 14px;
+            background: #1db954;
+            color: #000;
+            border: none;
+            border-radius: 30px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.2s;
+            margin-top: 8px;
+        }
+        .upload-btn:hover { background: #1ed760; transform: scale(1.02); }
+        .upload-btn:active { transform: scale(0.98); }
+        .upload-btn:disabled {
+            background: #333;
+            color: #888;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Progress bar */
+        .progress-wrapper {
+            margin-top: 16px;
+            display: none;
+        }
+        .progress-wrapper.active { display: block; }
+        .progress-track {
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #1db954;
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .progress-text {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 6px;
+            text-align: center;
+        }
+
+        /* Status */
+        #status {
+            margin-top: 14px;
+            font-size: 13px;
+            text-align: center;
+            min-height: 20px;
+        }
+        .status-success { color: #1db954; }
+        .status-error { color: #ff4d4d; }
+
+        /* ===== Song List ===== */
+        .song-count {
+            font-size: 13px;
+            color: #888;
+            padding: 0 24px 10px;
+        }
+        .song-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 24px;
+            gap: 14px;
+            transition: background 0.15s;
+            border-bottom: 1px solid #222;
+        }
+        .song-item:last-child { border-bottom: none; }
+        .song-item:hover { background: #282828; }
+        .song-item img {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+        .song-item .song-meta {
+            flex: 1;
+            min-width: 0;
+        }
+        .song-item .song-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .song-item .song-detail {
+            font-size: 12px;
+            color: #888;
+            margin-top: 2px;
+        }
+        .song-item .genre-tag {
+            font-size: 11px;
+            background: #282828;
+            color: #b3b3b3;
+            padding: 3px 8px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            white-space: nowrap;
+        }
+        .delete-btn {
+            background: none;
+            border: 1px solid #ff4d4d40;
+            color: #ff4d4d;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+            width: auto;
+        }
+        .delete-btn:hover {
+            background: #ff4d4d20;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+        .empty-state .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+        audio { display: none; }
+    </style>
+</head>
+
+<body>
+    <nav class="admin-nav">
+        <a class="logo" href="#">
+            <svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 -960 960 960" width="28px"><path d="M750-614q-27 27-62 41t-70 14q-35 0-69-13.5T488-614l-75-75q-15-15-34-22.5t-39-7.5q-20 0-39 7.5T267-689l-75 75-57-57 75-75q27-27 61-40.5t69-13.5q35 0 68.5 13.5T469-746l75 75q16 16 35 23.5t39 7.5q20 0 39.5-7.5T693-671l75-75 57 57-75 75Zm0 200q-27 27-61.5 40.5T619-360q-35 0-69.5-13.5T488-414l-75-75q-15-15-34-22.5t-39-7.5q-20 0-39 7.5T267-489l-75 75-57-56 75-76q27-27 61-40.5t69-13.5q35 0 68.5 13.5T469-546l75 75q16 16 35 23.5t39 7.5q20 0 39.5-7.5T693-471l75-75 57 57-75 75Zm-1 200q-27 27-61 40.5T619-160q-35 0-69.5-13.5T488-214l-76-75q-15-15-34-22.5t-39-7.5q-20 0-39 7.5T266-289l-75 75-56-56 75-76q27-27 61-40.5t69-13.5q35 0 68.5 13.5T469-346l75 75q16 16 35.5 23.5T619-240q20 0 39-7.5t35-23.5l75-75 56 57-75 75Z"/></svg>
+            RokMuz
+        </a>
+        <span class="badge">ADMIN</span>
+        <a href="landingPage.html" class="back-link">← Back to Player</a>
+    </nav>
+
+    <div class="admin-layout">
+        <!-- Upload Form -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Upload New Music</h2>
+                <p>Add songs to the RokMuz library</p>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label>Song Title</label>
+                    <input type="text" id="songTitle" placeholder="Enter song title" required>
+                </div>
+                <div class="form-group">
+                    <label>Artist Name</label>
+                    <input type="text" id="artistName" placeholder="Enter artist name" required>
+                </div>
+                <div class="form-group">
+                    <label>Genre / Category</label>
+                    <select id="songGenre" required>
+                        <option value="Afrobeats">Afrobeats</option>
+                        <option value="Hip Hop">Hip Hop</option>
+                        <option value="Gospel">Gospel</option>
+                        <option value="Blues">Blues</option>
+                        <option value="Rap">Rap</option>
+                        <option value="Rock">Rock</option>
+                        <option value="Islamic Song">Islamic Song</option>
+                    </select>
+                </div>
+                <div class="file-row">
+                    <div class="form-group">
+                        <label>Album Cover</label>
+                        <div class="file-upload" id="coverDropzone">
+                            <div class="file-icon">🖼️</div>
+                            <div class="file-label">Click to upload image</div>
+                            <div class="file-name" id="coverFileName"></div>
+                            <input type="file" id="coverImage" accept="image/*" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Audio File</label>
+                        <div class="file-upload" id="audioDropzone">
+                            <div class="file-icon">🎵</div>
+                            <div class="file-label">Click to upload MP3</div>
+                            <div class="file-name" id="audioFileName"></div>
+                            <input type="file" id="audioFile" accept="audio/*" required>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="upload-btn" id="uploadBtn">Upload to Library</button>
+
+                <div class="progress-wrapper" id="progressWrapper">
+                    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+                    <div class="progress-text" id="progressText">Uploading...</div>
+                </div>
+
+                <div id="status"></div>
+            </div>
+        </div>
+
+        <!-- Song Library -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Music Library</h2>
+                <p>Manage uploaded songs</p>
+            </div>
+            <div class="song-count" id="songCount"></div>
+            <div id="songList">
+                <div class="empty-state">
+                    <div class="empty-icon">🎶</div>
+                    <p>Loading songs...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio src="" id="audio"></audio>
+</body>
+
+</html>
+<script>
+    // ==================== Firebase Setup ====================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAXo2OMub4SrDxNbINANNagYTpxWRyekrk",
+        authDomain: "rokmuz-a14bd.firebaseapp.com",
+        databaseURL: "https://rokmuz-a14bd-default-rtdb.firebaseio.com",
+        projectId: "rokmuz-a14bd",
+        storageBucket: "rokmuz-a14bd.firebasestorage.app",
+        messagingSenderId: "162442376738",
+        appId: "1:162442376738:web:b7cb2315eebc5401107c7b",
+        measurementId: "G-EZ65MTCZPN"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const storage = firebase.storage();
+    const db = firebase.database();
+
+    // Quick storage check on load
+    if (window.location.protocol === 'file:') {
+        console.warn('⚠️ Running from file:// — Firebase Storage will NOT work. Use a local server (Live Server extension or python -m http.server).');
+        alert('⚠️ You are opening this file directly (file://). Firebase Storage requires HTTP. Please use the Live Server extension or run: python -m http.server 5500');
+    }
+
+    const audio = document.getElementById("audio");
+    const uploadBtn = document.getElementById('uploadBtn');
+    const statusEl = document.getElementById('status');
+    const songListDiv = document.getElementById('songList');
+    const songCountEl = document.getElementById('songCount');
+    const progressWrapper = document.getElementById('progressWrapper');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+
+    // File name preview
+    document.getElementById('coverImage').addEventListener('change', (e) => {
+        const name = e.target.files[0]?.name || '';
+        document.getElementById('coverFileName').textContent = name;
+    });
+    document.getElementById('audioFile').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            document.getElementById('audioFileName').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = (ev) => { audio.src = ev.target.result; audio.play(); };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // ==================== Upload to Firebase ====================
+    uploadBtn.addEventListener('click', async () => {
+        const title = document.getElementById('songTitle').value.trim();
+        const artist = document.getElementById('artistName').value.trim();
+        const genre = document.getElementById('songGenre').value;
+        const coverFile = document.getElementById('coverImage').files[0];
+        const musicFile = document.getElementById('audioFile').files[0];
+
+        if (!title || !artist || !coverFile || !musicFile || !genre) {
+            statusEl.className = 'status-error';
+            statusEl.innerText = "Please fill all fields!";
+            return;
+        }
+
+        uploadBtn.disabled = true;
+        statusEl.innerText = "";
+        progressWrapper.classList.add('active');
+        progressFill.style.width = '0%';
+        progressText.textContent = 'Uploading cover image...';
+
+        try {
+            // 1. Upload cover image
+            const coverRef = storage.ref(`covers/${Date.now()}_${coverFile.name}`);
+            await coverRef.put(coverFile);
+            const coverURL = await coverRef.getDownloadURL();
+
+            progressFill.style.width = '30%';
+            progressText.textContent = 'Uploading audio...';
+
+            // 2. Upload audio with progress
+            const musicRef = storage.ref(`songs/${Date.now()}_${musicFile.name}`);
+            const uploadTask = musicRef.put(musicFile);
+
+            const audioURL = await new Promise((resolve, reject) => {
+                uploadTask.on('state_changed',
+                    (snapshot) => {
+                        const p = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                        const overall = 30 + (p * 0.65);
+                        progressFill.style.width = overall + '%';
+                        progressText.textContent = `Uploading audio: ${Math.round(p)}%`;
+                    },
+                    (error) => reject(error),
+                    async () => {
+                        const url = await uploadTask.snapshot.ref.getDownloadURL();
+                        resolve(url);
+                    }
+                );
+            });
+
+            progressFill.style.width = '95%';
+            progressText.textContent = 'Saving to database...';
+
+            // 3. Save to Realtime Database
+            await db.ref("songs").push({
+                title,
+                artist,
+                genre,
+                cover: coverURL,
+                audioUrl: audioURL,
+                createdAt: new Date().toISOString()
+            });
+
+            progressFill.style.width = '100%';
+            progressText.textContent = 'Done!';
+            statusEl.className = 'status-success';
+            statusEl.innerText = "✅ Successfully uploaded!";
+
+            // Reset
+            document.getElementById('songTitle').value = '';
+            document.getElementById('artistName').value = '';
+            document.getElementById('coverImage').value = '';
+            document.getElementById('audioFile').value = '';
+            document.getElementById('coverFileName').textContent = '';
+            document.getElementById('audioFileName').textContent = '';
+
+            setTimeout(() => { progressWrapper.classList.remove('active'); }, 2000);
+
+        } catch (err) {
+            console.error('Upload error details:', err);
+            console.error('Error code:', err.code);
+            console.error('Server response:', err.serverResponse);
+            statusEl.className = 'status-error';
+            statusEl.innerText = "Upload failed: " + err.code + " - " + err.message + (err.serverResponse ? ' | Server: ' + err.serverResponse : '');
+            progressWrapper.classList.remove('active');
+        } finally {
+            uploadBtn.disabled = false;
+            audio.pause();
+            audio.src = "";
+        }
+    });
+
+    // ==================== Display Songs (live from Firebase) ====================
+    db.ref("songs").on('value', (snapshot) => {
+        songListDiv.innerHTML = "";
+        const data = snapshot.val();
+
+        if (!data) {
+            songCountEl.textContent = "0 songs";
+            songListDiv.innerHTML = `<div class="empty-state"><div class="empty-icon">🎶</div><p>No songs uploaded yet</p></div>`;
+            return;
+        }
+
+        const keys = Object.keys(data);
+        songCountEl.textContent = keys.length + (keys.length === 1 ? ' song' : ' songs');
+
+        keys.forEach(key => {
+            const song = data[key];
+            const item = document.createElement('div');
+            item.className = 'song-item';
+
+            const img = document.createElement('img');
+            img.src = song.cover;
+            img.alt = song.title;
+
+            const meta = document.createElement('div');
+            meta.className = 'song-meta';
+            const titleEl = document.createElement('div');
+            titleEl.className = 'song-title';
+            titleEl.textContent = song.title;
+            const detailEl = document.createElement('div');
+            detailEl.className = 'song-detail';
+            detailEl.textContent = song.artist;
+            meta.appendChild(titleEl);
+            meta.appendChild(detailEl);
+
+            const genreTag = document.createElement('span');
+            genreTag.className = 'genre-tag';
+            genreTag.textContent = song.genre;
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'delete-btn';
+            delBtn.textContent = 'Delete';
+            delBtn.addEventListener('click', async () => {
+                if (!confirm(`Delete "${song.title}"?`)) return;
+                try {
+                    await db.ref(`songs/${key}`).remove();
+                    try {
+                        await storage.refFromURL(song.cover).delete();
+                        await storage.refFromURL(song.audioUrl).delete();
+                    } catch (e) { console.warn("Storage cleanup:", e); }
+                } catch (err) {
+                    console.error("Delete error:", err);
+                    alert("Error deleting song.");
+                }
+            });
+
+            item.appendChild(img);
+            item.appendChild(meta);
+            item.appendChild(genreTag);
+            item.appendChild(delBtn);
+            songListDiv.appendChild(item);
+        });
+    });
+</script>
